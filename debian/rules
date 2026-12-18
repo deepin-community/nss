@@ -97,7 +97,6 @@ NSS_TOOLS := \
 	rsaperf \
 	selfserv \
 	shlibsign \
-	signtool \
 	signver \
 	ssltap \
 	strsclnt \
@@ -153,7 +152,7 @@ override_dh_auto_install: $(PREPROCESSED_FILES)
 		$(DISTDIR)/lib/libnssckbi.so
 
 	install -m 644 -t debian/libnss3-dev/usr/include/nss \
-		$(DISTDIR)/public/nss/*
+		$(filter-out $(DISTDIR)/public/nss/mozpkix,$(wildcard $(DISTDIR)/public/nss/*))
 	install -m 644 -t debian/libnss3-dev/usr/lib/$(DEB_HOST_MULTIARCH)/pkgconfig debian/nss.pc
 	install -m 755 -t debian/libnss3-dev/usr/bin debian/nss-config
 
@@ -179,7 +178,7 @@ endif
 override_dh_strip:
 	dh_strip
 	$(foreach lib,libsoftokn3.so libfreebl3.so libfreeblpriv3.so libnssdbm3.so, \
-		$(call cmd,umask 022; $(SHLIBSIGN) -v -K 0000000000000000000000000000000000000000000000000000000000000000 -i debian/libnss3/usr/lib/$(DEB_HOST_MULTIARCH)/$(lib)))
+		$(call cmd,umask 022; $(SHLIBSIGN) -v -i debian/libnss3/usr/lib/$(DEB_HOST_MULTIARCH)/$(lib)))
 
 ifeq ($(DEB_HOST_ARCH),$(DEB_BUILD_ARCH))
 	# Check FIPS mode correctly works

@@ -40,8 +40,6 @@ Description: Network Security Service tools
   * pk12util: imports/exports keys and certificates between the cert/key
     databases and files in PKCS12 format.
   * shlibsign: creates .chk files for use in FIPS mode.
-  * signtool: creates digitally-signed jar archives containing files and/or
-    code.
   * ssltap: proxy requests for an SSL server and display the contents of
     the messages exchanged between the client and server.
 Homepage: http://www.mozilla.org/projects/security/pki/nss/tools/

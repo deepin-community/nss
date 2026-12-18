@@ -1,14 +1,57 @@
-nss (2:3.126-1deepin2) unstable; urgency=medium
+nss (2:3.134-1) unstable; urgency=medium
 
-  * Rebuild with LTO enabled (dpkg vendor feature optimize/lto).
+  * New upstream release.
 
- -- tunaichao <tunaichao@uniontech.com>  Mon, 21 Sep 2026 16:37:22 +0800
+  * debian/rules: Skip mozpkix headers until it's clarified they're intended
+    to be shipped.
+  * debian/control, debian/rules: signtool was removed upstream.
 
-nss (2:3.126-1deepin1) unstable; urgency=medium
+ -- Mike Hommey <glandium@debian.org>  Wed, 25 Nov 2026 09:15:34 +0900
 
-  * Run shlibsign with a fixed HMAC key to make libnss3 reproducible.
+nss (2:3.132-1) unstable; urgency=medium
 
- -- Tianyu Chen <sweetyfish@deepin.org>  Tue, 15 Sep 2026 16:50:03 +0800
+  * New upstream release.
+
+ -- Mike Hommey <glandium@debian.org>  Wed, 28 Oct 2026 15:11:44 +0900
+
+nss (2:3.131.1-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Mike Hommey <glandium@debian.org>  Thu, 22 Oct 2026 14:27:54 +0900
+
+nss (2:3.131-1) unstable; urgency=medium
+
+  * New upstream release.
+  * debian/libnss3.symbols: Add NSS_3.131 symbol version.
+
+ -- Mike Hommey <glandium@debian.org>  Thu, 15 Oct 2026 10:43:22 +0900
+
+nss (2:3.130-1) unstable; urgency=medium
+
+  * New upstream release.
+  * debian/libnss3.symbols: Add NSS_3.130 and NSSUTIL_3.130 symbol
+    versions.
+
+ -- Mike Hommey <glandium@debian.org>  Tue, 29 Sep 2026 17:37:42 +0900
+
+nss (2:3.129-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Mike Hommey <glandium@debian.org>  Wed, 16 Sep 2026 12:01:05 +0900
+
+nss (2:3.128-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Mike Hommey <glandium@debian.org>  Wed, 02 Sep 2026 11:14:23 +0900
+
+nss (2:3.127-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Mike Hommey <glandium@debian.org>  Wed, 19 Aug 2026 10:55:55 +0900
 
 nss (2:3.126-1) unstable; urgency=medium
 

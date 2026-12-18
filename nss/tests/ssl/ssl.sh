@@ -134,7 +134,7 @@ ssl_init()
   # in fips mode, turn off curve25519 until it's NIST approved
   FIPS_OPTIONS=""
   # in fips mode, turn off curve25519 until it's NIST approved
-  ALL_GROUPS="P256,P384,P521,x25519,FF2048,FF3072,FF4096,FF6144,FF8192,xyber768d00,x25519mlkem768,secp256r1mlkem768,secp384r1mlkem1024"
+  ALL_GROUPS="P256,P384,P521,x25519,FF2048,FF3072,FF4096,FF6144,FF8192,x25519mlkem768,secp256r1mlkem768,secp384r1mlkem1024"
   NON_PQ_GROUPS="P256,P384,P521,x25519,FF2048,FF3072,FF4096,FF6144,FF8192"
   FIPS_GROUPS="P256,P384,P521,FF2048,FF3072,FF4096,FF6144,FF8192,x25519mlkem768,secp256r1mlkem768,secp384r1mlkem1024"
   FIPS_NON_PQ_GROUPS="P256,P384,P521,FF2048,FF3072,FF4096,FF6144,FF8192"
@@ -232,7 +232,7 @@ kill_selfserv()
   echo "selfserv with PID ${PID} killed at `date`"
 
   rm ${SERVERPID}
-  html_detect_core "kill_selfserv core detection step"
+  html_detect_core_force "kill_selfserv core detection step"
 }
 
 ########################### start_selfserv #############################
@@ -246,9 +246,14 @@ start_selfserv()
       echo "$SCRIPTNAME: $testname ----"
   fi
   if [ -z "$NO_ECC_CERTS" -o "$NO_ECC_CERTS" != "1" ] ; then
-      ECC_OPTIONS="-e ${HOSTADDR}-ecmixed -e ${HOSTADDR}-ec"
+      ECC_OPTIONS="-e ${HOSTADDR}-ecmixed -e ${HOSTADDR}-ec "
   else
       ECC_OPTIONS=""
+  fi
+  if [ -z "$NO_ML_DSA_CERTS" -o "$NO_ML_DSA_CERTS" != "1" ] ; then
+      ML_DSA_OPTIONS="-e ${HOSTADDR}-ml-dsa-44 -e ${HOSTADDR}-ml-dsa-65 -e ${HOSTADDR}-ml-dsa-87 "
+  else
+      ML_DSA_OPTIONS=""
   fi
   if [ -z "$RSA_PSS_CERT" -o "$RSA_PSS_CERT" != "1" ] ; then
       RSA_OPTIONS="-n ${HOSTADDR}"
@@ -256,7 +261,7 @@ start_selfserv()
       RSA_OPTIONS="-n ${HOSTADDR}-rsa-pss"
   fi
   if [ -z "$NSS_DISABLE_DSA" ]; then
-      DSA_OPTIONS="-S ${HOSTADDR}-dsa"
+      DSA_OPTIONS="-S ${HOSTADDR}-dsa "
   else
       DSA_OPTIONS=""
   fi
@@ -265,16 +270,16 @@ start_selfserv()
   SERVER_VMAX=${SERVER_VMAX-tls1.2}
   echo "selfserv starting at `date`"
   echo "selfserv -D -p ${PORT} -d ${P_R_SERVERDIR} ${RSA_OPTIONS} ${SERVER_OPTIONS} \\"
-  echo "         ${ECC_OPTIONS} ${DSA_OPTIONS} -w nss "$@" -i ${R_SERVERPID}\\"
+  echo "         ${ECC_OPTIONS}${DSA_OPTIONS}${ML_DSA_OPTIONS}-w nss "$@" -i ${R_SERVERPID}\\"
   echo "         -V ${SERVER_VMIN}:${SERVER_VMAX} $verbose -H 1 &"
   if [ ${fileout} -eq 1 ]; then
       ${PROFTOOL} ${BINDIR}/selfserv -D -p ${PORT} -d ${P_R_SERVERDIR} ${RSA_OPTIONS} ${SERVER_OPTIONS} \
-               ${ECC_OPTIONS} ${DSA_OPTIONS} -w nss "$@" -i ${R_SERVERPID} -V ${SERVER_VMIN}:${SERVER_VMAX} $verbose -H 1 \
+               ${ECC_OPTIONS}${DSA_OPTIONS}${ML_DSA_OPTIONS}-w nss "$@" -i ${R_SERVERPID} -V ${SERVER_VMIN}:${SERVER_VMAX} $verbose -H 1 \
                > ${SERVEROUTFILE} 2>&1 &
       RET=$?
   else
       ${PROFTOOL} ${BINDIR}/selfserv -D -p ${PORT} -d ${P_R_SERVERDIR} ${RSA_OPTIONS} ${SERVER_OPTIONS} \
-               ${ECC_OPTIONS} ${DSA_OPTIONS} -w nss "$@" -i ${R_SERVERPID} -V ${SERVER_VMIN}:${SERVER_VMAX} $verbose -H 1 &
+               ${ECC_OPTIONS}${DSA_OPTIONS}${ML_DSA_OPTIONS}-w nss "$@" -i ${R_SERVERPID} -V ${SERVER_VMIN}:${SERVER_VMAX} $verbose -H 1 &
       RET=$?
   fi
 
@@ -329,10 +334,19 @@ ssl_cov()
   ignore_blank_lines ${SSLCOV} > ${SSL_COV_TMP}
   while read ectype testmax param sig testname
   do
-      # RSA-PSS tests are handled in a separate function
+      # Select the TLS SIG SCHEME if necessary 
+      TLS_SIG_SCHEMES=""
       if [ "$sig" = "RSA-PSS" ]; then
+          # RSA-PSS tests are currently handled in a separate function
           continue
+      elif [ "$sig" = "ML-DSA-44" ]; then
+          TLS_SIG_SCHEMES="-J mldsa44 "
+      elif [ "$sig" = "ML-DSA-65" ]; then
+          TLS_SIG_SCHEMES="-J mldsa65 "
+      elif [ "$sig" = "ML-DSA-87" ]; then
+          TLS_SIG_SCHEMES="-J mldsa87 "
       fi
+
 
       # skip DSA tests if they are disabled
       if [ -n "$NSS_DISABLE_DSA" -a "$sig" = "DSA" ]; then
@@ -375,9 +389,7 @@ ssl_cov()
       fi
 
       TLS_GROUPS=${CLIENT_GROUPS}
-      if [ "$ectype" = "XYBER" ]; then
-          TLS_GROUPS="xyber768d00"
-      elif [ "$ectype" = "MLKEM219" ]; then
+      if [ "$ectype" = "MLKEM219" ]; then
           TLS_GROUPS="x25519mlkem768"
       elif [ "$ectype" = "MLKEM256" ]; then
           TLS_GROUPS="secp256r1mlkem768"
@@ -385,11 +397,11 @@ ssl_cov()
           TLS_GROUPS="secp384r1mlkem1024"
       fi
 
-      echo "tstclnt -4 -p ${PORT} -h ${HOSTADDR} -c ${param} -I \"${TLS_GROUPS}\" -V ${VMIN}:${VMAX} ${CLIENT_OPTIONS} \\"
+      echo "tstclnt -4 -p ${PORT} -h ${HOSTADDR} -c ${param} -I \"${TLS_GROUPS}\" ${TLS_SIG_SCHEMES}-V ${VMIN}:${VMAX} ${CLIENT_OPTIONS} \\"
       echo "        -f -d ${P_R_CLIENTDIR} $verbose -w nss < ${REQUEST_FILE}"
 
       rm ${TMP}/$HOST.tmp.$$ 2>/dev/null
-      ${PROFTOOL} ${BINDIR}/tstclnt -4 -p ${PORT} -h ${HOSTADDR} -c ${param} -I "${TLS_GROUPS}" -V ${VMIN}:${VMAX} ${CLIENT_OPTIONS} -f \
+      ${PROFTOOL} ${BINDIR}/tstclnt -4 -p ${PORT} -h ${HOSTADDR} -c ${param} -I "${TLS_GROUPS}" ${TLS_SIG_SCHEMES}-V ${VMIN}:${VMAX} ${CLIENT_OPTIONS} -f \
               -d ${P_R_CLIENTDIR} $verbose -w nss < ${REQUEST_FILE} \
               >${TMP}/$HOST.tmp.$$  2>&1
       ret=$?
@@ -514,52 +526,6 @@ ssl_auth()
   html "</TABLE><BR>"
 }
 
-ssl_stapling_sub()
-{
-    #verbose="-v"
-    testname=$1
-    SO=$2
-    value=$3
-
-    if [ "$NORM_EXT" = "Extended Test" ] ; then
-        # these tests use the ext_client directory for tstclnt,
-        # which doesn't contain the required "TestCA" for server cert
-        # verification, I don't know if it would be OK to add it...
-        echo "$SCRIPTNAME: skipping  $testname for $NORM_EXT"
-        return 0
-    fi
-
-    SAVE_SERVER_OPTIONS=${SERVER_OPTIONS}
-    SERVER_OPTIONS="${SERVER_OPTIONS} ${SO}"
-
-    SAVE_P_R_SERVERDIR=${P_R_SERVERDIR}
-    P_R_SERVERDIR=${P_R_SERVERDIR}/../stapling/
-
-    echo "${testname}"
-
-    start_selfserv
-
-    echo "tstclnt -4 -p ${PORT} -h ${HOSTADDR} -f -d ${P_R_CLIENTDIR} $verbose ${CLIENT_OPTIONS} \\"
-    echo "        -c v -T -O -F -M 1 -V ssl3:tls1.2 ${CLIENT_PW} < ${REQUEST_FILE}"
-    rm ${TMP}/$HOST.tmp.$$ 2>/dev/null
-    ${PROFTOOL} ${BINDIR}/tstclnt -4 -p ${PORT} -h ${HOSTADDR} -f ${CLIENT_OPTIONS} \
-            -d ${P_R_CLIENTDIR} $verbose -c v -T -O -F -M 1 -V ssl3:tls1.2 ${CLIENT_PW} < ${REQUEST_FILE} \
-            >${TMP}/$HOST.tmp.$$  2>&1
-    ret=$?
-    cat ${TMP}/$HOST.tmp.$$
-    rm ${TMP}/$HOST.tmp.$$ 2>/dev/null
-
-    # hopefully no workaround for bug #402058 needed here?
-    # (see commands in ssl_auth
-
-    html_msg $ret $value "${testname}" \
-            "produced a returncode of $ret, expected is $value"
-    kill_selfserv
-
-    SERVER_OPTIONS=${SAVE_SERVER_OPTIONS}
-    P_R_SERVERDIR=${SAVE_P_R_SERVERDIR}
-}
-
 ssl_stapling_stress()
 {
     testname="Stress OCSP stapling, server uses random status"
@@ -567,7 +533,7 @@ ssl_stapling_stress()
     value=0
 
     if [ "$NORM_EXT" = "Extended Test" ] ; then
-        # these tests use the ext_client directory for tstclnt,
+        # these tests use the ext_client directory for strsclnt,
         # which doesn't contain the required "TestCA" for server cert
         # verification, I don't know if it would be OK to add it...
         echo "$SCRIPTNAME: skipping  $testname for $NORM_EXT"
@@ -606,26 +572,6 @@ ssl_stapling_stress()
 ssl_stapling()
 {
   html_head "SSL Cert Status (OCSP Stapling) $NORM_EXT - server $SERVER_MODE/client $CLIENT_MODE"
-
-  # tstclnt Exit code:
-  # 0: have fresh and valid revocation data, status good
-  # 1: cert failed to verify, prior to revocation checking
-  # 2: missing, old or invalid revocation data
-  # 3: have fresh and valid revocation data, status revoked
-
-  # selfserv modes
-  # good, revoked, unkown: Include locally signed response. Requires: -A
-  # failure: Include OCSP failure status, such as "try later" (unsigned)
-  # badsig: use a good status but with an invalid signature
-  # corrupted: stapled cert status is an invalid block of data
-
-  ssl_stapling_sub "OCSP stapling, signed response, good status"     "-A TestCA -T good"      0
-  ssl_stapling_sub "OCSP stapling, signed response, revoked status"  "-A TestCA -T revoked"   3
-  ssl_stapling_sub "OCSP stapling, signed response, unknown status"  "-A TestCA -T unknown"   2
-  ssl_stapling_sub "OCSP stapling, unsigned failure response"        "-A TestCA -T failure"   2
-  ssl_stapling_sub "OCSP stapling, good status, bad signature"       "-A TestCA -T badsig"    2
-  ssl_stapling_sub "OCSP stapling, invalid cert status data"         "-A TestCA -T corrupted" 2
-  ssl_stapling_sub "Valid cert, Server doesn't staple"               ""                       2
 
   ssl_stapling_stress
 
@@ -977,9 +923,6 @@ ssl_policy_pkix_ocsp()
   #verbose="-v"
   html_head "Check that OCSP doesn't break if we disable sha1 $NORM_EXT - server $SERVER_MODE/client $CLIENT_MODE"
 
-  PKIX_SAVE=${NSS_DISABLE_LIBPKIX_VERIFY-"unset"}
-  unset NSS_DISABLE_LIBPKIX_VERIFY
-
   testname=""
 
   if [ ! -f "${P_R_SERVERDIR}/pkcs11.txt" ] ; then
@@ -1002,10 +945,6 @@ ssl_policy_pkix_ocsp()
   RET=$?
   html_msg $RET $RET_EXP "${testname}" \
            "produced a returncode of $RET, expected is $RET_EXP"
-
-  if [ "{PKIX_SAVE}" != "unset" ]; then
-      export NSS_DISABLE_LIBPKIX_VERIFY=${PKIX_SAVE}
-  fi
 
   cp ${P_R_SERVERDIR}/pkcs11.txt.sav ${P_R_SERVERDIR}/pkcs11.txt
 
@@ -1465,9 +1404,7 @@ ssl_run()
     do
         case "${SSL_RUN}" in
         "stapling")
-            if [ -z "$NSS_DISABLE_LIBPKIX" ]; then
-              ssl_stapling
-            fi
+            ssl_stapling
             ;;
         "signed_cert_timestamps")
             ssl_signed_cert_timestamps
